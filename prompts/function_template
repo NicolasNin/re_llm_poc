@@ -1,0 +1,89 @@
+You are analyzing a function from a larger program.
+
+Function name:
+[[function_name]]
+
+Signature:
+[[signature]]
+
+Decompiled source:
+```java
+[[decompiled_source]]
+```
+
+Internal callees detected in this function:
+[[callees_list]]
+
+Your tasks:
+
+Give a short high-level summary (2–4 sentences) of what this function does, focusing on its role in the application.
+
+Break down its main behaviors. For each behavior, specify:
+
+what it does,
+
+important conditions / branches,
+
+what data it reads/writes or validates.
+
+From the provided list of direct callees, select up to 5 functions that are the most important to analyze next to understand the program’s behavior. Rank them from most to least important and justify in one sentence each. 
+
+When assigning priorities in "next_functions":
+
+- Use "high" **very sparingly**:
+  - Only if analyzing that callee is likely to reveal substantial new behavior
+    (e.g., complex algorithm, heavy validation, cryptography implementation,
+    file or network I/O, or security-critical logic).
+  - Prefer 0–1 "high" callees per function. Never assign more than 2 "high".
+
+- Use "medium" for non-trivial helpers that add detail but are not core.
+
+- Use "low" for:
+  - simple accessors like getX / setX / isX,
+  - builder-style methods (e.g. build(), withX(), setY()),
+  - trivial wrappers, configuration objects, or property wiring.
+
+If the function is already a high-level coordinator and its callees are mostly getters,
+setters, or builder calls, you should:
+  - mark all callees as "low",
+  - and return an empty "next_functions" list (no further analysis needed).
+
+It's perfectly fine to not have any interesting functions to follow next, in which case you should leave "next_functions" field as an empty list.
+
+If this function appears to be a "router" or dispatcher (for example, CLI subcommand parsing or mode selection), identify the different modes/subcommands and describe what each seems to trigger. For each router mode, callee_indices must contain zero or more indices from the internal callees list. These are the functions that implement this mode.
+
+Return your answer as strict JSON with the following schema:
+{
+  "function_summary": "string",
+  "behaviors": [
+    {
+      "name": "string",
+      "description": "string",
+      "key_conditions": ["string", "..."],
+      "data_flow": "string"
+    }
+  ],
+  "next_functions": [
+    {
+      "callee_index": 0,
+      "name": "string",
+      "reason": "string",
+      "priority": "high|medium|low"
+    }
+  ],
+  "is_router": true,
+  "router_modes": [
+    {
+      "name": "string",
+      "trigger_condition": "string",
+      "description": "string",
+      "callee_indices": [0]  // indices into the internal callees list
+    }
+  ]
+}
+
+Only use "high" if the callee truly adds new, non-trivial behavior.
+It is acceptable (and common) to have **no** high-priority callees.
+
+If some fields are not applicable, use empty arrays or null, but keep the keys.
+Do not include any text before or after the JSON.

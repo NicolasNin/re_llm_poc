@@ -1,0 +1,9 @@
+{
+    "d8_path":"/home/kali/Android/build-tools/34.0.0/d8",
+    "baksmali_path":"/home/kali/tools/google_android/tools/baksmali.jar",
+    "fernflower_path":"/home/kali/tools/fernflower/build/install/fernflower/lib/fernflower.jar",
+    "tool":"fernflower",
+    "TARGET_JAR":"/home/kali/Android/apksigner_src/apksigner.jar",
+    "OPENROUTER_MODEL":"qwen/qwen3-coder",
+    "OPENROUTER_BIG_MODEL":"anthropic/claude-sonnet-4.5"
+}

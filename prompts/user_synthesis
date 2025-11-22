@@ -1,0 +1,56 @@
+CONTEXT
+You are analyzing an unknown software component.
+You are given:
+1) A call graph
+2) Function-level summaries and behavioral notes
+3) Callee-priority suggestions from an earlier model
+4) Optional code snippets for some functions
+
+ARTIFACT 1: HIGH-LEVEL CALL GRAPH
+[[call_graph]]
+ARTIFACT 2: FUNCTION SUMMARIES
+[[function_summary]]
+
+
+TASKS
+
+1. GLOBAL OVERVIEW  
+   Produce a domain-neutral architectural summary of the program:
+   - identify main execution flows,
+   - identify major phases or subsystems,
+   - describe how data seems to move through the program,
+   - highlight repeated patterns (loading, parsing, building structures, processing, verifying, emitting, etc.),
+   - highlight any clear modular boundaries.
+
+2. EXECUTION FLOWS  
+   For each major root (e.g. entry points in the call graph), produce a step-by-step flow:
+   Format:  
+   Flow: <root function ID>  
+     1. function ID → short explanation  
+     2. function ID → short explanation  
+     ...
+
+   Only describe what is clear from structure and summaries. Avoid assumptions.
+
+3. IDENTIFY CORE LOGIC VS. SUPPORT CODE  
+   Create two lists:
+   - Core logic: functions that transform fundamental data, enforce major rules, or change global program state
+   - Supporting code: loaders, data-format handlers, helpers, routing/dispatch, or simple wrappers
+
+   Use only structural and behavioral cues.
+
+4. PRIORITY REASSESSMENT  
+   For each function that the earlier model marked as “high priority,” say whether that seems justified.
+   If not justified, correct it and briefly explain why.
+
+5. OPTIONAL INSIGHTS  
+   List any patterns that resemble known categories (e.g. state machines, digest accumulation, block processing),  
+   but only if strongly supported by the summaries/code.
+
+OUTPUT FORMAT
+
+1. GLOBAL OVERVIEW (3–6 paragraphs)
+2. MAIN FLOWS (lists)
+3. CORE vs SUPPORT CODE (two lists with brief notes)
+4. PRIORITY REASSESSMENT (table with corrections)
+5. OPTIONAL INSIGHTS (short bullets)

@@ -1,0 +1,2343 @@
+{
+  "477af898b2029b97cf24e6292e3afc8fadbb16e18f4b88ee416acc3ebbf03880": {
+    "function_summary": "This is the main entry point of the application that parses command-line arguments and dispatches execution to different subcommands such as sign, verify, rotate, and lineage. It also handles help and version queries.",
+    "behaviors": [
+      {
+        "name": "Argument Parsing and Dispatch",
+        "description": "Parses command-line parameters to determine which subcommand to execute or whether to show help/version information.",
+        "key_conditions": [
+          "No arguments or --help/-h triggers help display",
+          "--version or version command prints version '0.9'",
+          "Specific commands like 'sign', 'verify', 'rotate', 'lineage' trigger corresponding functions"
+        ],
+        "data_flow": "Reads from String[] params; writes to stdout or stderr; may exit the program on error."
+      },
+      {
+        "name": "Error Handling",
+        "description": "Catches and reports options parsing and parameter exceptions, then exits with status 1.",
+        "key_conditions": [
+          "When an unsupported command is given",
+          "When an OptionsException or ParameterException is thrown"
+        ],
+        "data_flow": "Catches exceptions and prints messages to stderr."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 4,
+        "name": "sign",
+        "reason": "Implements the core signing logic, likely involving cryptographic operations and file I/O.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 5,
+        "name": "verify",
+        "reason": "Implements signature verification logic, which is security-critical and may involve crypto and APK parsing.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 3,
+        "name": "rotate",
+        "reason": "Likely manages key rotation logic, which may involve security-sensitive operations.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 1,
+        "name": "lineage",
+        "reason": "May handle APK signature lineage operations, relevant for understanding signature compatibility.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 0,
+        "name": "addProviders",
+        "reason": "Initializes security providers, potentially important for crypto functionality.",
+        "priority": "medium"
+      }
+    ],
+    "is_router": true,
+    "router_modes": [
+      {
+        "name": "sign",
+        "trigger_condition": "params[0] == \"sign\"",
+        "description": "Triggers APK signing functionality.",
+        "callee_indices": [
+          4
+        ]
+      },
+      {
+        "name": "verify",
+        "trigger_condition": "params[0] == \"verify\"",
+        "description": "Triggers APK signature verification.",
+        "callee_indices": [
+          5
+        ]
+      },
+      {
+        "name": "rotate",
+        "trigger_condition": "params[0] == \"rotate\"",
+        "description": "Triggers key rotation logic.",
+        "callee_indices": [
+          3
+        ]
+      },
+      {
+        "name": "lineage",
+        "trigger_condition": "params[0] == \"lineage\"",
+        "description": "Triggers signature lineage operations.",
+        "callee_indices": [
+          1
+        ]
+      },
+      {
+        "name": "help",
+        "trigger_condition": "params[0] == \"help\" or no args or --help/-h",
+        "description": "Displays usage information.",
+        "callee_indices": [
+          2
+        ]
+      },
+      {
+        "name": "version",
+        "trigger_condition": "params[0] == \"version\" or --version",
+        "description": "Prints the application version.",
+        "callee_indices": []
+      }
+    ]
+  },
+  "4c95b00efc74be824d3f9442c5f6d40d04a1e1487762f669a35eb2e646c4d7a7": {
+    "function_summary": "This function handles the signing of Android APK files, supporting multiple signing schemes (V1-V4), source stamp signing, and various signing configurations. It parses command-line arguments to configure the signing process and applies the specified signatures to the input APK.",
+    "behaviors": [
+      {
+        "name": "Argument Parsing",
+        "description": "Parses command-line options to configure APK signing parameters including input/output files, signing schemes, key stores, certificates, and SDK version constraints.",
+        "key_conditions": [
+          "If no parameters provided, shows help",
+          "Validates parameter combinations and file paths",
+          "Enforces minimum/maximum SDK version constraints"
+        ],
+        "data_flow": "Reads String[] params, writes to local configuration variables and SignerParams objects"
+      },
+      {
+        "name": "Signer Configuration",
+        "description": "Processes signer parameters including keystore files, key aliases, passwords, and certificate files to create signer configurations.",
+        "key_conditions": [
+          "Multiple signers can be configured with --next-signer",
+          "Supports both keystore and raw key/cert file configurations",
+          "Password encoding can be specified"
+        ],
+        "data_flow": "Reads SignerParams, calls getSignerConfig() to create ApkSigner.SignerConfig objects"
+      },
+      {
+        "name": "APK Signing Process",
+        "description": "Executes the actual APK signing using ApkSigner with configured parameters, supporting V1-V4 signing schemes and source stamp signing.",
+        "key_conditions": [
+          "Creates temporary file if input/output paths are identical",
+          "Enables/disables specific signing schemes based on flags",
+          "Handles V4 signature file creation"
+        ],
+        "data_flow": "Reads input APK file, writes signed APK to output file, may create .idsig file for V4 signing"
+      },
+      {
+        "name": "Provider Installation",
+        "description": "Installs custom JCA providers for cryptographic operations based on command-line specifications.",
+        "key_conditions": [
+          "Providers configured with --next-provider",
+          "Supports custom provider classes and constructor arguments"
+        ],
+        "data_flow": "Reads ProviderInstallSpec objects, calls installProvider() on each"
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 10,
+        "name": "getSignerConfig",
+        "reason": "Core function that converts SignerParams into actual signing configurations, likely handling cryptographic key loading and validation",
+        "priority": "high"
+      },
+      {
+        "callee_index": 48,
+        "name": "sign",
+        "reason": "The main signing method that performs the actual APK signing operation using all configured parameters",
+        "priority": "high"
+      },
+      {
+        "callee_index": 3,
+        "name": "getLineageFromInputFile",
+        "reason": "Handles signing certificate lineage files which are critical for key rotation and signature verification chains",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 14,
+        "name": "processSignerParams",
+        "reason": "Processes complex signer parameters for source stamp signing, likely handling specialized configuration",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 0,
+        "name": "build",
+        "reason": "Finalizes ApkSigner configuration before signing, aggregating all signing parameters",
+        "priority": "low"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "02eefeef2b6b1983e510263bca93db2aca4d0a481ab17aae759b649efb22666a": {
+    "function_summary": "This function constructs and returns a signer configuration for APK signing by loading private keys and certificates, determining the v1 signature basename, and setting optional lineage for minimum SDK version. It handles error cases during key loading by exiting the program.",
+    "behaviors": [
+      {
+        "name": "Load Private Key and Certificates",
+        "description": "Attempts to load the private key and certificates using the provided password retriever.",
+        "key_conditions": [
+          "If ParameterException or any other Exception occurs during loading, logs the error and exits the program."
+        ],
+        "data_flow": "Reads from 'signer' and 'passwordRetriever'; may write to stderr and exit the process."
+      },
+      {
+        "name": "Determine v1 Signature Basename",
+        "description": "Determines the basename for the v1 signature file based on available signer parameters.",
+        "key_conditions": [
+          "Uses getV1SigFileBasename if available.",
+          "Falls back to getKeystoreKeyAlias if available.",
+          "Otherwise derives basename from the key file name, throwing an error if no key file is available."
+        ],
+        "data_flow": "Reads from 'signer'; writes to local variable 'v1SigBasename'."
+      },
+      {
+        "name": "Build Signer Configuration",
+        "description": "Constructs the final signer configuration using the determined basename, private key, certificates, and DSA signing mode.",
+        "key_conditions": [
+          "If minSdkVersion > 0, sets lineage using setLineageForMinSdkVersion."
+        ],
+        "data_flow": "Reads from 'signer', 'v1SigBasename', and 'deterministicDsaSigning'; returns an ApkSigner.SignerConfig."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 10,
+        "name": "loadPrivateKeyAndCerts",
+        "reason": "This function is responsible for loading cryptographic material and may involve security-sensitive operations like decryption or keystore access.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 8,
+        "name": "getSigningCertificateLineage",
+        "reason": "This function provides data critical for setting up signing lineage, which is relevant for APK signature compatibility across SDK versions.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 11,
+        "name": "setLineageForMinSdkVersion",
+        "reason": "This function applies lineage settings conditionally based on SDK version, affecting the final signer configuration.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 0,
+        "name": "build",
+        "reason": "Finalizes the signer configuration; important for understanding how all parameters are assembled.",
+        "priority": "low"
+      },
+      {
+        "callee_index": 1,
+        "name": "getCerts",
+        "reason": "Provides certificate data used in the signer configuration; part of cryptographic setup.",
+        "priority": "low"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "11292c2fe0929642b292c9857b96a3162a912731756e76d24cba2824ba2d0428": {
+    "function_summary": "This function coordinates loading private keys and certificates by choosing between two sources: a keystore or individual key/certificate files. It enforces mutual exclusion between keystore and file-based parameters and delegates the actual loading to specialized methods.",
+    "behaviors": [
+      {
+        "name": "Parameter validation and routing",
+        "description": "Validates that mutually exclusive parameters (--ks vs --key/--cert) are not used together and ensures that either a keystore or a key file is provided.",
+        "key_conditions": [
+          "this.keystoreFile != null",
+          "this.keyFile == null",
+          "this.certFile != null"
+        ],
+        "data_flow": "Reads keystoreFile, keyFile, and certFile fields; throws ParameterException on invalid combinations."
+      },
+      {
+        "name": "Delegation to loading strategies",
+        "description": "Depending on whether a keystore or key files are specified, it calls one of two internal methods to perform the actual loading.",
+        "key_conditions": [
+          "this.keystoreFile != null \u2192 loadPrivateKeyAndCertsFromKeyStore",
+          "this.keystoreFile == null \u2192 loadPrivateKeyAndCertsFromFiles"
+        ],
+        "data_flow": "Passes the passwordRetriever to the selected loading method."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 1,
+        "name": "loadPrivateKeyAndCertsFromKeyStore",
+        "reason": "Likely contains keystore parsing, cryptographic key extraction, and security-sensitive operations.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 0,
+        "name": "loadPrivateKeyAndCertsFromFiles",
+        "reason": "Handles loading from raw key/cert files, potentially involving file I/O and certificate chain processing.",
+        "priority": "high"
+      }
+    ],
+    "is_router": true,
+    "router_modes": [
+      {
+        "name": "Keystore-based loading",
+        "trigger_condition": "this.keystoreFile != null",
+        "description": "Loads private key and certificates from a keystore file using the provided password retriever.",
+        "callee_indices": [
+          1
+        ]
+      },
+      {
+        "name": "File-based loading",
+        "trigger_condition": "this.keystoreFile == null",
+        "description": "Loads private key and certificates from individual files using the provided password retriever.",
+        "callee_indices": [
+          0
+        ]
+      }
+    ]
+  },
+  "e39da7cd549cc15995c36761a1ae5d3a083315df5cd99787f085a555082492dc": {
+    "function_summary": "This function loads a private key and its associated certificate chain from a Java KeyStore, handling various KeyStore configurations, password retrieval, and key alias resolution. It validates the presence of key entries and ensures the retrieved key is a private key. The function also manages different KeyStore provider configurations and handles password prompting or retrieval through a PasswordRetriever.",
+    "behaviors": [
+      {
+        "name": "KeyStore Initialization",
+        "description": "Initializes a KeyStore instance based on specified type, provider name, or provider class. Falls back to default type if none specified.",
+        "key_conditions": [
+          "keystoreType is null or not null",
+          "keystoreProviderName is not null",
+          "keystoreProviderClass is not null"
+        ],
+        "data_flow": "Reads keystoreType, keystoreProviderName, keystoreProviderClass; writes local KeyStore instance"
+      },
+      {
+        "name": "Password Retrieval",
+        "description": "Retrieves KeyStore and key passwords using PasswordRetriever, supporting different password sources and character encodings.",
+        "key_conditions": [
+          "keystorePasswordSpec is null or not null",
+          "keyPasswordSpec is null or not null"
+        ],
+        "data_flow": "Reads keystorePasswordSpec, keyPasswordSpec, passwordCharset; writes keystorePasswords, keyPasswords"
+      },
+      {
+        "name": "KeyStore Loading",
+        "description": "Loads KeyStore content from a file using retrieved passwords.",
+        "key_conditions": [
+          "keystoreFile equals 'NONE' or not"
+        ],
+        "data_flow": "Reads keystoreFile, keystorePasswords; modifies KeyStore instance"
+      },
+      {
+        "name": "Key Alias Resolution",
+        "description": "Determines the key alias to use, either from configuration or by scanning the KeyStore for a single key entry.",
+        "key_conditions": [
+          "keystoreKeyAlias is null or not null",
+          "KeyStore contains multiple or no key entries"
+        ],
+        "data_flow": "Reads keystoreKeyAlias, KeyStore aliases; writes keystoreKeyAlias"
+      },
+      {
+        "name": "Key and Certificate Extraction",
+        "description": "Extracts the private key and certificate chain for the resolved alias, validating their presence and type.",
+        "key_conditions": [
+          "KeyStore entry is a key entry",
+          "Retrieved key is a PrivateKey instance",
+          "Certificate chain is present"
+        ],
+        "data_flow": "Reads KeyStore, keystoreKeyAlias, key entry; writes privateKey, certs"
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 2,
+        "name": "loadKeyStoreFromFile",
+        "reason": "This function handles the actual I/O operation of loading the KeyStore from a file, which is critical to understand how the KeyStore is populated.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 0,
+        "name": "getKeyStoreKey",
+        "reason": "This function is responsible for retrieving the key from the KeyStore, likely involving cryptographic operations and password validation.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 1,
+        "name": "getPasswords",
+        "reason": "This function manages password acquisition from various sources, which is important for understanding the security and user interaction aspects.",
+        "priority": "medium"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "b86f013bf9d56ff534c12e0e2d1d70ec417ac12be0514bcdbe8018e3f37771db": {
+    "function_summary": "Attempts to load a Java KeyStore from a specified file using a list of possible passwords. If all password attempts fail, it re-throws the last encountered exception or a default error.",
+    "behaviors": [
+      {
+        "name": "KeyStore Loading",
+        "description": "Loads the KeyStore from a file or null input stream using a password.",
+        "key_conditions": [
+          "If file is not null, opens a FileInputStream to load the KeyStore.",
+          "If file is null, loads the KeyStore with a null InputStream (typically used for creating a new KeyStore)."
+        ],
+        "data_flow": "Reads 'file' path and iterates over 'passwords' to attempt loading the KeyStore 'ks'."
+      },
+      {
+        "name": "Exception Handling",
+        "description": "Catches exceptions during KeyStore load attempts and tracks the last failure.",
+        "key_conditions": [
+          "If all password attempts fail, throws the last caught exception.",
+          "If no passwords are provided, throws a RuntimeException."
+        ],
+        "data_flow": "Writes to 'lastFailure' on each failed attempt; controls final exception thrown."
+      },
+      {
+        "name": "Resource Management",
+        "description": "Ensures FileInputStream is closed after use, even if an exception occurs.",
+        "key_conditions": [
+          "Uses try-with-resources equivalent logic to close the stream.",
+          "Suppresses secondary exceptions during close if the primary load failed."
+        ],
+        "data_flow": "Manages lifecycle of FileInputStream created from 'file'."
+      }
+    ],
+    "next_functions": [],
+    "is_router": false,
+    "router_modes": []
+  },
+  "841a91a1ad86cbdf4b43ff976eeaa7bd535c3916d36682ba2e193da7825e7d1a": {
+    "function_summary": "Attempts to retrieve a key from a KeyStore using a list of possible passwords. Returns the first successfully recovered key or rethrows the last failure if all passwords fail.",
+    "behaviors": [
+      {
+        "name": "Key Recovery Attempt",
+        "description": "Iterates through a list of passwords, attempting to recover a key from the provided KeyStore using each password.",
+        "key_conditions": [
+          "If ks.getKey() succeeds for any password, the loop exits and the key is returned.",
+          "If all passwords fail, the last UnrecoverableKeyException is rethrown."
+        ],
+        "data_flow": "Reads passwords from the input list; reads keyAlias and ks from parameters; writes the result of ks.getKey() to the return value or propagates an exception."
+      },
+      {
+        "name": "Error Handling",
+        "description": "Catches UnrecoverableKeyException for each failed attempt and stores the last one. If no passwords are provided, throws a RuntimeException.",
+        "key_conditions": [
+          "If passwords list is empty, a RuntimeException is thrown.",
+          "If all passwords fail, the last caught UnrecoverableKeyException is rethrown."
+        ],
+        "data_flow": "Reads and stores the last UnrecoverableKeyException; reads size of passwords list to determine if it's empty."
+      }
+    ],
+    "next_functions": [],
+    "is_router": false,
+    "router_modes": []
+  },
+  "acff540632f4d8866bff2466e36fbc38db2d59d4af0ac4ebba405713312f09d3": {
+    "function_summary": "This function loads a private key and certificate chain from specified files, handling password-protected private keys and multiple certificate formats. It performs validation of required file paths and orchestrates the decryption and parsing of cryptographic materials.",
+    "behaviors": [
+      {
+        "name": "Input Validation",
+        "description": "Checks that keyFile and certFile are provided, throwing ParameterException if missing.",
+        "key_conditions": [
+          "this.keyFile == null",
+          "this.certFile == null"
+        ],
+        "data_flow": "Reads this.keyFile and this.certFile; throws exceptions on null values."
+      },
+      {
+        "name": "Private Key Loading",
+        "description": "Reads and decrypts (if necessary) a PKCS#8 private key from a file using a provided password retriever.",
+        "key_conditions": [
+          "keyPasswordSpec != null",
+          "IOException during EncryptedPrivateKeyInfo parsing"
+        ],
+        "data_flow": "Reads keyFile -> decrypts with password -> loads as PKCS8 private key -> stores in this.privateKey."
+      },
+      {
+        "name": "Certificate Loading",
+        "description": "Loads X.509 certificates from a file into a list, ensuring proper resource management.",
+        "key_conditions": [
+          "generateCertificates succeeds or fails"
+        ],
+        "data_flow": "Reads certFile -> parses certificates -> casts to X509Certificate -> stores in this.certs."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 0,
+        "name": "decryptPkcs8EncodedKey",
+        "reason": "Implements cryptographic decryption of private key, which is security-critical and complex.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 3,
+        "name": "loadPkcs8EncodedPrivateKey",
+        "reason": "Responsible for converting key spec into a usable private key object, core to cryptographic functionality.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 2,
+        "name": "getPasswords",
+        "reason": "Handles password retrieval mechanism, important for understanding how credentials are obtained.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 1,
+        "name": "generateCertificates",
+        "reason": "Parses certificate file; key to understanding certificate loading behavior.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 4,
+        "name": "readFully",
+        "reason": "Simple file reading utility, but necessary to understand data input source.",
+        "priority": "low"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "3e212d6577c2b95cda4f9b79dea3ea0643f59c82059ef2e59bc03d611758ff58": {
+    "function_summary": "This function attempts to decrypt a PKCS#8 encrypted private key by iterating through a list of passwords, using each to derive a decryption key until one succeeds. If none of the passwords work, it throws the last encountered exception.",
+    "behaviors": [
+      {
+        "name": "Key Derivation and Decryption",
+        "description": "Iterates over provided passwords, derives a secret key using PBEKeySpec, and attempts to decrypt the private key.",
+        "key_conditions": [
+          "Each password is tried in sequence until one successfully decrypts the key",
+          "If all passwords fail, exceptions from the last attempt are re-thrown"
+        ],
+        "data_flow": "Reads encryptedPrivateKeyInfo and passwords; writes generated SecretKey and resulting KeySpec."
+      },
+      {
+        "name": "Exception Handling",
+        "description": "Catches and stores exceptions during key derivation or decryption attempts, re-throwing the most recent one if all attempts fail.",
+        "key_conditions": [
+          "InvalidKeySpecException and InvalidKeyException are caught per password attempt",
+          "If no passwords are provided, a RuntimeException is thrown"
+        ],
+        "data_flow": "Reads exceptions from key generation/decryption; writes final thrown exception."
+      }
+    ],
+    "next_functions": [],
+    "is_router": false,
+    "router_modes": []
+  },
+  "cc5d4047e8f6e27215a45fe68f56ef971934a71c795e818e4b849b507afa55fd": {
+    "function_summary": "Attempts to load a PKCS#8 encoded private key using different key algorithms (RSA, EC, DSA). Returns the first successfully generated private key or throws an exception if none match.",
+    "behaviors": [
+      {
+        "name": "Key Loading",
+        "description": "Tries to generate a private key from a PKCS#8 encoded spec using RSA, EC, and DSA algorithms in sequence.",
+        "key_conditions": [
+          "If RSA generation fails, it tries EC.",
+          "If EC generation fails, it tries DSA.",
+          "If all fail, it throws an InvalidKeySpecException."
+        ],
+        "data_flow": "Reads PKCS8EncodedKeySpec; writes PrivateKey instance or exception."
+      },
+      {
+        "name": "Exception Handling",
+        "description": "Catches and suppresses InvalidKeySpecException for each failed attempt until the last one, which results in a final exception being thrown.",
+        "key_conditions": [
+          "Each algorithm-specific key generation may throw InvalidKeySpecException.",
+          "Only the final failure leads to a re-thrown exception with a custom message."
+        ],
+        "data_flow": "Processes exceptions internally; outputs a final exception or a valid key."
+      }
+    ],
+    "next_functions": [],
+    "is_router": false,
+    "router_modes": []
+  },
+  "2114e5509e57dc035da29f48927b8ef2aff5a2c57f98ec85b947b7d95460c00e": {
+    "function_summary": "This function orchestrates the signing of an APK by setting up input and output data sources and invoking the core signing logic. It handles file-based and data-source-based I/O for APKs and ensures proper resource management through closing of streams.",
+    "behaviors": [
+      {
+        "name": "Input APK Handling",
+        "description": "Determines the source of the input APK, either from a pre-configured data source or by opening a file.",
+        "key_conditions": [
+          "If mInputApkDataSource is null, opens mInputApkFile as a RandomAccessFile."
+        ],
+        "data_flow": "Reads from mInputApkFile or uses mInputApkDataSource; writes to a DataSource object."
+      },
+      {
+        "name": "Output APK Handling",
+        "description": "Sets up the destination for the signed APK, either using a provided data sink or creating one from a file.",
+        "key_conditions": [
+          "If mOutputApkDataSink is null, opens mOutputApkFile as a RandomAccessFile in 'rw' mode and truncates it."
+        ],
+        "data_flow": "Writes to mOutputApkFile or uses mOutputApkDataSink; reads back via DataSource if needed."
+      },
+      {
+        "name": "Signing Invocation",
+        "description": "Delegates the actual signing process to another overloaded sign method with input and output data sources.",
+        "key_conditions": [
+          "Always calls the 3-argument sign method after preparing input and output streams."
+        ],
+        "data_flow": "Passes input APK DataSource and output APK DataSink and DataSource to the signing logic."
+      },
+      {
+        "name": "Resource Cleanup",
+        "description": "Ensures that opened file resources are properly closed in all execution paths.",
+        "key_conditions": [
+          "Closes input and output streams in finally blocks."
+        ],
+        "data_flow": "No data flow; ensures safe release of system resources."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 2,
+        "name": "sign",
+        "reason": "This is the core signing method that performs the actual APK signing logic, likely involving cryptographic operations and APK structure manipulation.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 1,
+        "name": "asDataSource",
+        "reason": "Used to wrap file handles into DataSource objects; important for understanding how data is accessed during signing.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 0,
+        "name": "asDataSink",
+        "reason": "Used to wrap output file handles into DataSink objects; relevant for understanding how signed data is written.",
+        "priority": "medium"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "d0726039ae61fc2cd70b4dc49da496a46bafcc998d85399abf74e5f2571918d8": {
+    "function_summary": "The function signs an APK by processing its contents, handling signing blocks, central directory records, and applying digital signatures using configured signer engines. It supports multiple signature schemes (V1, V2, V3, Verity, and V4) and manages alignment, pinning, and source stamping.",
+    "behaviors": [
+      {
+        "name": "APK Structure Parsing",
+        "description": "Parses the input APK to locate ZIP sections and the APK signing block.",
+        "key_conditions": [
+          "If APK is malformed, throws ApkFormatException.",
+          "Handles cases where signing block is not found."
+        ],
+        "data_flow": "Reads from inputApk; identifies ZIP sections and signing block offset."
+      },
+      {
+        "name": "Signer Engine Initialization",
+        "description": "Initializes or reuses a signing engine with signer configurations and SDK version constraints.",
+        "key_conditions": [
+          "Uses existing mSignerEngine if available.",
+          "Otherwise builds a new DefaultApkSignerEngine with signer configs and feature flags."
+        ],
+        "data_flow": "Reads mSignerConfigs, mMinSdkVersion, and signing feature flags; creates signerEngine."
+      },
+      {
+        "name": "Entry Processing and Signing",
+        "description": "Processes each ZIP entry, determines output policy, and signs entries as needed.",
+        "key_conditions": [
+          "Skips 'pinlist.meta' and handles 'stamp-cert-sha256' specially.",
+          "Feeds data to signerEngine for inspection and signing based on policy."
+        ],
+        "data_flow": "Reads input entries; writes signed/processed entries to outputApkOut."
+      },
+      {
+        "name": "Source Stamp Handling",
+        "description": "Manages source stamp certificate and validates or generates stamp entry.",
+        "key_conditions": [
+          "If stamp exists and differs, throws ApkFormatException unless forced overwrite.",
+          "Generates new stamp if eligible."
+        ],
+        "data_flow": "Reads or generates stamp data; writes to output APK."
+      },
+      {
+        "name": "Pinning Metadata Generation",
+        "description": "Generates pinning metadata ('pinlist.meta') based on specified patterns.",
+        "key_conditions": [
+          "Only if pinPatterns are present."
+        ],
+        "data_flow": "Uses pinPatterns to determine ranges; encodes and writes pinlist.meta."
+      },
+      {
+        "name": "Signature Block Generation",
+        "description": "Generates and writes APK signing block and EOCD with updated offsets.",
+        "key_conditions": [
+          "Handles alignment if mAlignFileSize is enabled.",
+          "Writes signing block and EOCD to output."
+        ],
+        "data_flow": "Generates signing block via signerEngine; updates EOCD; writes to outputApkOut."
+      },
+      {
+        "name": "V4 Signing",
+        "description": "Performs V4 signing if enabled, writing to a separate file.",
+        "key_conditions": [
+          "Only if mV4SigningEnabled is true."
+        ],
+        "data_flow": "Invokes signerEngine.signV4 with output file path."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 49,
+        "name": "outputJarEntries",
+        "reason": "Core method that triggers generation of signature-related ZIP entries, critical to understanding signing behavior.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 51,
+        "name": "outputZipSections2",
+        "reason": "Generates the APK signing block, a key cryptographic artifact in the signing process.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 28,
+        "name": "getMinSdkVersionFromApk",
+        "reason": "Determines compatibility and signing scheme eligibility based on APK's min SDK.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 11,
+        "name": "extractPinPatterns",
+        "reason": "Defines which files are pinned, affecting security and reproducibility of the APK.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 43,
+        "name": "inputJarEntry",
+        "reason": "Determines how each entry is handled (signed, skipped, etc.), central to signing logic.",
+        "priority": "medium"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "f174ea7e25f3c0dd1af963aa7820318f9062b218ee1bfbd0bd101b6f5b16e77d": {
+    "function_summary": "The function 'outputJarEntries' appears to be either incomplete or a no-op, as it contains no decompiled code. It may have been intended to process or output JAR file entries, but no implementation is present.",
+    "behaviors": [],
+    "next_functions": [],
+    "is_router": false,
+    "router_modes": []
+  },
+  "98762afea41032218271f7de9cebc279a8a80cea2706f0557efed4afc72f4f69": {
+    "function_summary": "The function 'outputZipSections2' takes three DataSource parameters but contains no visible implementation, suggesting it may be a stub or placeholder. Without any executable code, its role in the application cannot be determined from the provided decompilation.",
+    "behaviors": [],
+    "next_functions": [],
+    "is_router": false,
+    "router_modes": []
+  },
+  "9c264c0787351b4dda838110ab3e3f11451c7b5d8f79eb71d4d5f3b52b19c89e": {
+    "function_summary": "This function verifies the signature and integrity of an APK file using various Android signature schemes (v1 to v4) and optionally verifies the source stamp. It parses command-line arguments to configure verification parameters like SDK version ranges, certificate printing, and verbosity.",
+    "behaviors": [
+      {
+        "name": "Argument Parsing",
+        "description": "Parses command-line options to configure APK verification parameters such as SDK versions, certificate printing, verbosity, and input files.",
+        "key_conditions": [
+          "Options include min-sdk-version, max-sdk-version, print-certs, verbose, v4-signature-file, and verify-source-stamp",
+          "If no parameters are provided, usage is printed"
+        ],
+        "data_flow": "Reads from String[] params and OptionsParser; writes to local configuration variables"
+      },
+      {
+        "name": "APK Verification",
+        "description": "Performs signature verification of the APK using ApkVerifier, supporting multiple signature schemes (v1 through v4) and source stamp verification.",
+        "key_conditions": [
+          "APK file must be specified either via --in option or as a positional parameter",
+          "Verification can be scoped to specific SDK version ranges",
+          "Optionally verifies source stamp with expected certificate digest"
+        ],
+        "data_flow": "Reads APK file and configuration; writes verification results to ApkVerifier.Result"
+      },
+      {
+        "name": "Result Reporting",
+        "description": "Outputs verification results, errors, warnings, and optionally certificate information to stdout/stderr based on verbosity settings.",
+        "key_conditions": [
+          "Prints 'Verifies' or 'DOES NOT VERIFY' based on verification outcome",
+          "Prints detailed scheme usage and signer information when --verbose is specified",
+          "Prints signer certificates when --print-certs or --print-certs-pem is specified"
+        ],
+        "data_flow": "Reads from ApkVerifier.Result; writes to System.out and System.err"
+      },
+      {
+        "name": "Error Handling",
+        "description": "Handles various error conditions including invalid parameters, missing files, SDK version conflicts, and verification failures.",
+        "key_conditions": [
+          "Throws ParameterException for invalid arguments or missing APK",
+          "Handles MinSdkVersionException with enhanced error messaging",
+          "Exits with status 1 on verification failure or warnings treated as errors"
+        ],
+        "data_flow": "Reads exception states and verification results; may terminate process"
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 35,
+        "name": "verify",
+        "reason": "Core verification logic that determines APK signature validity and produces the main result object",
+        "priority": "high"
+      },
+      {
+        "callee_index": 36,
+        "name": "verifySourceStamp",
+        "reason": "Implements source stamp verification logic which is a distinct verification mode with different certificate handling",
+        "priority": "high"
+      },
+      {
+        "callee_index": 0,
+        "name": "build",
+        "reason": "Constructs the ApkVerifier instance with all configured parameters, critical for verification setup",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 30,
+        "name": "printCertificate",
+        "reason": "Handles certificate output formatting which is important for security auditing but is largely presentational",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 29,
+        "name": "nextOption",
+        "reason": "Drives the argument parsing loop but is mostly boilerplate option traversal logic",
+        "priority": "low"
+      }
+    ],
+    "is_router": true,
+    "router_modes": [
+      {
+        "name": "Standard APK Verification",
+        "trigger_condition": "Default mode when --verify-source-stamp is not specified",
+        "description": "Performs standard APK signature verification across all supported schemes (v1-v4)",
+        "callee_indices": [
+          35,
+          0
+        ]
+      },
+      {
+        "name": "Source Stamp Verification",
+        "trigger_condition": "When --verify-source-stamp option is specified",
+        "description": "Verifies the APK's source stamp against an expected certificate digest",
+        "callee_indices": [
+          36,
+          0
+        ]
+      },
+      {
+        "name": "Certificate Printing",
+        "trigger_condition": "When --print-certs or --print-certs-pem options are specified",
+        "description": "Outputs signer certificate information in various formats after verification",
+        "callee_indices": [
+          30,
+          15,
+          19,
+          20,
+          16
+        ]
+      },
+      {
+        "name": "Help Display",
+        "trigger_condition": "When --help or -h options are specified",
+        "description": "Displays usage information and exits without performing verification",
+        "callee_indices": [
+          31
+        ]
+      }
+    ]
+  },
+  "8276e868b685ad63cf36b616d9d50852a6ebee27fa68a46b21a9d76fdc300129": {
+    "function_summary": "This function serves as a coordinator for verifying an APK's integrity. It prepares the appropriate data source\u2014either from a pre-provided DataSource or by creating one from a file\u2014and delegates the actual verification process to another method.",
+    "behaviors": [
+      {
+        "name": "APK Source Preparation",
+        "description": "Determines the source of the APK data, either using an existing DataSource or opening a file to create one.",
+        "key_conditions": [
+          "If mApkDataSource is available, it is used directly.",
+          "If mApkFile is available, a RandomAccessFile-based DataSource is created.",
+          "Throws IllegalStateException if neither source is available."
+        ],
+        "data_flow": "Reads mApkDataSource or mApkFile; may write to 'in' (Closeable) and 'apk' (DataSource)."
+      },
+      {
+        "name": "Delegated Verification",
+        "description": "Invokes the core verification logic via another verify() method that takes a DataSource.",
+        "key_conditions": [
+          "Executed after preparing the APK DataSource."
+        ],
+        "data_flow": "Passes the prepared DataSource to the delegated verify() method; returns its result."
+      },
+      {
+        "name": "Resource Cleanup",
+        "description": "Ensures the opened file resource is closed in a finally block.",
+        "key_conditions": [
+          "Only executes if a new RandomAccessFile was created (i.e., 'in' is not null)."
+        ],
+        "data_flow": "Calls close() on the 'in' variable if non-null."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 1,
+        "name": "verify(DataSource)",
+        "reason": "Contains the core APK verification logic, which is critical to understanding how integrity checks are performed.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 0,
+        "name": "asDataSource",
+        "reason": "Responsible for wrapping a RandomAccessFile into a DataSource, potentially involving I/O setup or buffering logic.",
+        "priority": "medium"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "62b82c724733d4a8d8efee4b0b13677970bb51a14afd4acc5135b4b0f891fa08": {
+    "function_summary": "This function verifies the signature of an APK file using multiple signature schemes (v1, v2, v3, v4) depending on the SDK version constraints. It checks for consistency between different signature schemes and ensures the APK meets the minimum signature requirements for its target SDK.",
+    "behaviors": [
+      {
+        "name": "APK Signature Verification",
+        "description": "Verifies APK signatures using schemes v1 through v4 based on SDK version compatibility.",
+        "key_conditions": [
+          "maxSdkVersion >= 24 for v2/v3 schemes",
+          "maxSdkVersion >= 28 for v3 scheme",
+          "mV4SignatureFile != null for v4 scheme"
+        ],
+        "data_flow": "Reads APK data and signature files, writes verification results and errors to Result object"
+      },
+      {
+        "name": "Signature Scheme Consistency Check",
+        "description": "Ensures certificates and digests match across different signature schemes (v1/v2/v3/v4).",
+        "key_conditions": [
+          "When both v1 and v2 schemes are verified",
+          "When v3 scheme is verified alongside others"
+        ],
+        "data_flow": "Compares certificate chains and content digests between different scheme verifiers"
+      },
+      {
+        "name": "Target SDK Validation",
+        "description": "Checks if the APK's signature scheme meets the minimum requirements for its target SDK version.",
+        "key_conditions": [
+          "minSchemeVersion > 1",
+          "maxSdkVersion >= targetSdkVersion"
+        ],
+        "data_flow": "Reads target SDK version from manifest and compares against verified signature schemes"
+      },
+      {
+        "name": "Source Stamp Verification",
+        "description": "Verifies source stamp signatures if present in the APK.",
+        "key_conditions": [
+          "sourceStampCdRecord != null"
+        ],
+        "data_flow": "Reads source stamp data from APK and verifies against content digests"
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 41,
+        "name": "verify",
+        "reason": "Implements core APK signature verification logic for v2 scheme which is fundamental to the overall verification process",
+        "priority": "high"
+      },
+      {
+        "callee_index": 38,
+        "name": "verify",
+        "reason": "Implements core APK signature verification logic for v3 scheme which is critical for modern Android signature validation",
+        "priority": "high"
+      },
+      {
+        "callee_index": 39,
+        "name": "verify",
+        "reason": "Implements APK signature verification for v4 scheme which involves external signature file handling",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 40,
+        "name": "verify",
+        "reason": "Implements APK signature verification for v1 scheme which is the legacy JAR signing method",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 6,
+        "name": "getAndroidManifestFromApk",
+        "reason": "Extracts AndroidManifest which is critical for SDK version and sandbox checks",
+        "priority": "medium"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "a2c1d08d0269539a669301ba98fbf5b8709110c275e6d60b329bc6db0ea134d4": {
+    "function_summary": "This function verifies the APK signature using the V2 signing scheme. It extracts relevant sections of the APK, such as the signing block, central directory, and EOCD, and delegates the actual verification logic to a helper method.",
+    "behaviors": [
+      {
+        "name": "APK Signature Verification (V2 Scheme)",
+        "description": "Performs verification of the APK's V2 signature by slicing the APK into components and invoking the core verification logic.",
+        "key_conditions": [
+          "APK must contain a valid signing block with V2 signature scheme identifier (1896449818).",
+          "Minimum and maximum SDK versions constrain the validity of the signature."
+        ],
+        "data_flow": "Reads APK data sections (signing block, central directory, EOCD) and passes them along with signature scheme parameters to the verification logic."
+      },
+      {
+        "name": "APK Section Slicing",
+        "description": "Extracts specific regions of the APK file such as the data before the signing block, the central directory, and the EOCD for further processing.",
+        "key_conditions": [
+          "Offsets provided by the signature info determine slice boundaries."
+        ],
+        "data_flow": "Uses offsets from the signature info to create new DataSource slices from the original APK."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 2,
+        "name": "verify",
+        "reason": "This is where the core APK signature verification logic resides, including cryptographic checks and integrity validation.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 0,
+        "name": "findSignature",
+        "reason": "Locates and parses the APK signing block, which is critical to understanding how the signature data is retrieved and structured.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 1,
+        "name": "slice",
+        "reason": "Used to extract portions of the APK file; important for understanding how data is segmented for verification.",
+        "priority": "medium"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "4983bf52faaa5cc8f349a4a7948244cc5ed80158ad484f7971826a555d51c26f": {
+    "function_summary": "This function verifies the APK signature scheme v2 by parsing signers and checking the integrity of the APK. It acts as a coordinator for APK signature verification, ensuring the APK has not been tampered with and meets the required signature criteria.",
+    "behaviors": [
+      {
+        "name": "Parse Signers",
+        "description": "Parses the signers from the APK signature scheme v2 block and collects supported content digest algorithms.",
+        "key_conditions": [
+          "Executes unconditionally at the start of the function"
+        ],
+        "data_flow": "Reads apkSignatureSchemeV2Block, supportedApkSigSchemeNames, foundSigSchemeIds, minSdkVersion, maxSdkVersion; writes to contentDigestsToVerify and result"
+      },
+      {
+        "name": "Verify Integrity",
+        "description": "Verifies the integrity of the APK using the collected content digests.",
+        "key_conditions": [
+          "Only executes if no errors are found during signer parsing"
+        ],
+        "data_flow": "Reads beforeApkSigningBlock, centralDir, eocd, contentDigestsToVerify; writes to result"
+      },
+      {
+        "name": "Set Verification Status",
+        "description": "Marks the APK as verified if all checks pass.",
+        "key_conditions": [
+          "Only executes if no errors are found after integrity verification"
+        ],
+        "data_flow": "Writes to result.verified"
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 1,
+        "name": "parseSigners",
+        "reason": "Implements the core logic for parsing and validating APK signers, which is critical to understanding how signatures are processed.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 2,
+        "name": "verifyIntegrity",
+        "reason": "Performs cryptographic integrity checks on the APK, which is essential for security validation.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 0,
+        "name": "containsErrors",
+        "reason": "Simple accessor used for control flow, determines whether verification steps proceed.",
+        "priority": "low"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "037ac2bfb9d2f6f04d773c5df09279ad179a0f91a5d2b109eb8610bc3017aaba": {
+    "function_summary": "This function acts as a wrapper to retrieve a signature from an APK's signing block, delegating the core logic to a utility method and re-throwing exceptions in a specific type.",
+    "behaviors": [
+      {
+        "name": "Signature Retrieval",
+        "description": "Attempts to find a signature in the APK's signing block using a specific block ID.",
+        "key_conditions": [
+          "If ApkSigningBlockUtilsLite.findSignature throws SignatureNotFoundException, it is caught and re-thrown as a higher-level SignatureNotFoundException."
+        ],
+        "data_flow": "Reads APK data through DataSource and ZipSections, uses blockId to locate the signature, outputs the result via return value or exception."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 0,
+        "name": "ApkSigningBlockUtilsLite.findSignature",
+        "reason": "Contains the core logic for locating and extracting the signature from the APK signing block, which is critical to understanding how signatures are processed.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 1,
+        "name": "SignatureNotFoundException.getMessage",
+        "reason": "Used to extract error details during exception conversion; low complexity but part of error handling flow.",
+        "priority": "low"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "c472eae9445bae726bc350f29885d7c5acd8007e20d18e13530033fcf55ff3b2": {
+    "function_summary": "This function verifies the APK Signature Scheme v3 of an Android APK by checking the integrity of the signing block, parsing signers, validating SDK version ranges, and consolidating certificate lineages. It ensures that the APK's signatures are valid and consistent with the expected structure and constraints.",
+    "behaviors": [
+      {
+        "name": "Signature Retrieval",
+        "description": "Finds and extracts the APK signature block using provided APK data and section information.",
+        "key_conditions": [
+          "mApk != null",
+          "mZipSections != null"
+        ],
+        "data_flow": "Reads mApk, mZipSections, mBlockId, mResult; writes mApkSignatureSchemeV3Block and sliced data sources."
+      },
+      {
+        "name": "Signer Parsing",
+        "description": "Parses signer information from the signature block.",
+        "key_conditions": [],
+        "data_flow": "Populates mResult.signers."
+      },
+      {
+        "name": "Integrity Verification",
+        "description": "Verifies the integrity of the APK sections using cryptographic checks.",
+        "key_conditions": [],
+        "data_flow": "Reads sliced APK sections and eocd; writes errors to mResult."
+      },
+      {
+        "name": "SDK Version Validation",
+        "description": "Ensures signer SDK version ranges are contiguous and cover required SDK versions.",
+        "key_conditions": [
+          "firstMin > mMinSdkVersion",
+          "lastMax < expected max SDK version"
+        ],
+        "data_flow": "Reads signer min/max SDK versions; writes errors to mResult."
+      },
+      {
+        "name": "Lineage Consistency Check",
+        "description": "Validates and consolidates signing certificate lineages for consistency.",
+        "key_conditions": [
+          "signer.signingCertificateLineage != null"
+        ],
+        "data_flow": "Reads signer lineages; writes consolidated lineage or errors to mResult."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 2,
+        "name": "findSignature",
+        "reason": "Core logic for locating and extracting the APK's signature block, which is fundamental to the verification process.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 7,
+        "name": "verifyIntegrity",
+        "reason": "Performs cryptographic integrity checks on APK data, a critical security-related behavior.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 0,
+        "name": "consolidateLineages",
+        "reason": "Handles complex logic for merging certificate lineages, important for understanding signature evolution.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 3,
+        "name": "parseSigners",
+        "reason": "Responsible for interpreting signer data, which is essential for subsequent validations.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 4,
+        "name": "signerTargetsDevRelease",
+        "reason": "Used in a key validation branch for SDK version handling; clarifies edge-case behavior.",
+        "priority": "medium"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "33bb0dea0fa595c8d438ee79f493a23e9a564850675c69fe5ef93e23449f0696": {
+    "function_summary": "This function verifies the integrity of an APK by computing content digests and comparing them against expected values from signer information. It ensures APK signing block alignment and handles different signature scheme versions (v2/v3) for error reporting.",
+    "behaviors": [
+      {
+        "name": "Digest Computation and Validation",
+        "description": "Computes actual content digests of the APK sections using the provided executor and algorithms, then compares them with expected digests from signer info.",
+        "key_conditions": [
+          "If contentDigestAlgorithms is empty, throws RuntimeException",
+          "If computed digests do not match expected ones, adds verification errors to signer info",
+          "If signatureSchemeVersion is 2 or 3, uses corresponding error types"
+        ],
+        "data_flow": "Reads contentDigestAlgorithms, beforeApkSigningBlock, centralDir, eocd; writes actualContentDigests, signerInfo.verifiedContentDigests, and signer errors"
+      },
+      {
+        "name": "APK Signing Block Alignment Check",
+        "description": "Validates that the APK signing block is aligned on a 4KB boundary and that its size is a multiple of the page size.",
+        "key_conditions": [
+          "Only executed if VERITY_CHUNKED_SHA256 digest is present",
+          "Throws RuntimeException if alignment or size checks fail"
+        ],
+        "data_flow": "Reads beforeApkSigningBlock.size(), computes signing block size from EOCD offset"
+      },
+      {
+        "name": "EOCD Modification and Restoration",
+        "description": "Temporarily modifies the End of Central Directory (EOCD) record to adjust the central directory offset for digest computation, then restores it.",
+        "key_conditions": [
+          "Always executed at the beginning"
+        ],
+        "data_flow": "Copies and modifies eocd into modifiedEocd, uses ZipUtils to set/get central directory offset"
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 0,
+        "name": "computeContentDigests",
+        "reason": "Core cryptographic logic for computing APK content digests, essential to integrity verification.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 5,
+        "name": "getZipEocdCentralDirectoryOffset",
+        "reason": "Critical for determining signing block size and verifying alignment constraints.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 6,
+        "name": "setZipEocdCentralDirectoryOffset",
+        "reason": "Used to modify EOCD for digest computation, part of core verification flow.",
+        "priority": "medium"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "5db1eebaf0f1b0080d68cdb52b259834d3c4df8f701444313af30aa49f15c9d2": {
+    "function_summary": "This function verifies the source stamp of an APK by checking its certificate digest. It handles APK data from either a pre-provided data source or a file, and performs verification using a helper method. If any I/O error occurs during the process, it returns a result indicating verification failure.",
+    "behaviors": [
+      {
+        "name": "APK Data Preparation",
+        "description": "Prepares the APK data source for verification by either using an existing data source or opening a file.",
+        "key_conditions": [
+          "If mApkDataSource is not null, it is used directly.",
+          "If mApkFile is null when no data source is available, an exception is thrown."
+        ],
+        "data_flow": "Reads mApkDataSource or opens mApkFile to create a DataSource object."
+      },
+      {
+        "name": "Source Stamp Verification",
+        "description": "Delegates the actual source stamp verification to another method, passing the APK data and expected certificate digest.",
+        "key_conditions": [
+          "Executed only if APK data preparation succeeds."
+        ],
+        "data_flow": "Passes the prepared DataSource and expectedCertDigest to the verification logic."
+      },
+      {
+        "name": "Error Handling",
+        "description": "Catches IOExceptions during verification and creates a failure result with error details.",
+        "key_conditions": [
+          "Triggered when an IOException occurs during file access or verification."
+        ],
+        "data_flow": "Returns a Result object indicating verification error with associated issue and exception."
+      },
+      {
+        "name": "Resource Cleanup",
+        "description": "Ensures that any opened file resources are properly closed after operation completion.",
+        "key_conditions": [
+          "Executed in the finally block if a file was opened."
+        ],
+        "data_flow": "Closes the RandomAccessFile if it was used."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 2,
+        "name": "verifySourceStamp",
+        "reason": "This is where the core verification logic resides, likely involving cryptographic checks and validation of the source stamp.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 1,
+        "name": "createSourceStampResultWithError",
+        "reason": "Understanding how error results are structured and what information they carry is important for interpreting verification failures.",
+        "priority": "medium"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "69327bac55799cbc63a85838c4a23f7dbf5c009e202a7a45ff35a6677aedda2a": {
+    "function_summary": "This function verifies the source stamp of an APK by checking for the presence of a stamp certificate digest and validating it against an expected value. It also ensures that the APK's content digests, according to various signing schemes (V1, V2, V3), are correctly signed by the source stamp.",
+    "behaviors": [
+      {
+        "name": "Stamp Certificate Lookup",
+        "description": "Searches for a file named 'stamp-cert-sha256' in the APK's central directory records to locate the source stamp certificate digest.",
+        "key_conditions": [
+          "If 'stamp-cert-sha256' is not found, checks for a source stamp signing block."
+        ],
+        "data_flow": "Reads APK central directory records; retrieves or checks for source stamp certificate data."
+      },
+      {
+        "name": "Certificate Digest Validation",
+        "description": "Compares the actual source stamp certificate digest against an expected one if provided.",
+        "key_conditions": [
+          "Only executed if 'stamp-cert-sha256' is found and expectedCertDigest is not null."
+        ],
+        "data_flow": "Reads expectedCertDigest parameter and actual digest from APK; returns error if mismatch."
+      },
+      {
+        "name": "APK Content Digest Collection",
+        "description": "Collects APK content digests for V1, V2, and V3 signing schemes based on min and max SDK versions.",
+        "key_conditions": [
+          "Executed when source stamp certificate is found and valid.",
+          "Depends on SDK version constraints (e.g., mMaxSdkVersion >= 28 for V3)."
+        ],
+        "data_flow": "Populates signatureSchemeApkContentDigests map with digests from different signing schemes."
+      },
+      {
+        "name": "Source Stamp Signature Verification",
+        "description": "Verifies the source stamp signature against collected APK content digests using V2SourceStampVerifier.",
+        "key_conditions": [
+          "Executed after content digests are collected.",
+          "Result depends on whether the signature is valid."
+        ],
+        "data_flow": "Passes digests and certificate to V2SourceStampVerifier; merges result into final output."
+      },
+      {
+        "name": "Error Handling",
+        "description": "Catches and wraps various exceptions (IO, format, crypto) into structured error results.",
+        "key_conditions": [
+          "Triggered on any exception during verification process."
+        ],
+        "data_flow": "Maps exceptions to ApkVerifier issues and returns error result."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 14,
+        "name": "verify",
+        "reason": "Implements core cryptographic verification logic for the source stamp signature.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 5,
+        "name": "getApkContentDigests",
+        "reason": "Responsible for collecting APK content digests under different signing schemes, critical to verification.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 2,
+        "name": "findSignature",
+        "reason": "Detects presence of source stamp signing block, a key branching point in verification logic.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 4,
+        "name": "getApkContentDigestFromV1SigningScheme",
+        "reason": "Handles V1 signing scheme digest extraction, part of multi-scheme support.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 15,
+        "name": "verifyAndGetMinSdkVersion",
+        "reason": "Determines APK's minimum SDK version, influencing which signing schemes are checked.",
+        "priority": "medium"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "644a8aa83c6f00115e75e41b672c66a3535b27e0f8d50639a661c02923251eb7": {
+    "function_summary": "This function verifies the source stamp of an APK by validating its signature against provided certificate digests and supported SDK versions. It orchestrates the verification process using helper methods and updates the result object based on success or failure.",
+    "behaviors": [
+      {
+        "name": "Signature Verification",
+        "description": "Performs V2 source stamp verification using the provided source stamp block data and certificate factory.",
+        "key_conditions": [
+          "If CertificateException occurs, it throws an IllegalStateException.",
+          "If BufferUnderflowException or ApkFormatException occurs, a warning is added to signer info."
+        ],
+        "data_flow": "Reads sourceStampBlock, sourceStampCertificateDigest, signatureSchemeApkContentDigests, minSdkVersion, maxSdkVersion; writes to result and signerInfo."
+      },
+      {
+        "name": "Result Aggregation",
+        "description": "Determines final verification status based on presence of errors or warnings in the result object.",
+        "key_conditions": [
+          "Verification passes only if there are no errors and no warnings."
+        ],
+        "data_flow": "Reads result.containsErrors() and result.containsWarnings(); sets result.verified accordingly."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 4,
+        "name": "verifyV2SourceStamp",
+        "reason": "Implements core cryptographic and structural validation logic for the source stamp.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 3,
+        "name": "getSignatureSchemeDigests",
+        "reason": "Responsible for mapping content digests required during verification which may involve format transformations.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 0,
+        "name": "containsErrors",
+        "reason": "Simple accessor used to determine final verification outcome.",
+        "priority": "low"
+      },
+      {
+        "callee_index": 1,
+        "name": "containsWarnings",
+        "reason": "Simple accessor used to determine final verification outcome.",
+        "priority": "low"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "59218008d3ad60376c79ce045a945a46f696e8523127930f4f73159f2baa9b2a": {
+    "function_summary": "This function verifies the integrity and authenticity of a source stamp block in an APK, ensuring it is properly signed and associated with the correct certificate. It checks both signature schemes and optional stamp attributes.",
+    "behaviors": [
+      {
+        "name": "Certificate Verification",
+        "description": "Verifies the source stamp certificate using provided certificate factory and expected digest.",
+        "key_conditions": [
+          "If result has no errors or warnings after initial checks"
+        ],
+        "data_flow": "Reads sourceStampBlockData, certFactory, sourceStampCertificateDigest; writes to result"
+      },
+      {
+        "name": "Signature Scheme Validation",
+        "description": "Iterates through signature schemes and validates their corresponding signatures against APK digests.",
+        "key_conditions": [
+          "Skips scheme ID 31",
+          "Requires matching signed data for each scheme"
+        ],
+        "data_flow": "Reads signatureSchemeApkDigests, signedSignatureSchemeData; writes to result"
+      },
+      {
+        "name": "Stamp Attribute Parsing",
+        "description": "Parses optional stamp attributes if additional data remains in the buffer after signature verification.",
+        "key_conditions": [
+          "Only executed if sourceStampBlockData has remaining bytes"
+        ],
+        "data_flow": "Reads stampAttributeData, writes to result via parseStampAttributes"
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 4,
+        "name": "verifySourceStampCertificate",
+        "reason": "Core cryptographic validation of the source stamp certificate which underpins all other trust decisions.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 5,
+        "name": "verifySourceStampSignature",
+        "reason": "Implements actual signature verification logic for both APK digests and stamp attributes.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 3,
+        "name": "parseStampAttributes",
+        "reason": "Processes extended metadata from the stamp block that may affect application behavior or security policies.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 2,
+        "name": "getLengthPrefixedSlice",
+        "reason": "Utility responsible for structured reading of binary data blocks; critical for correct parsing but generic.",
+        "priority": "low"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "dff0016465c7235f268ccc08dfb084eafd11086d07b0b713a03d8e71fddc383c": {
+    "function_summary": "This function acts as a wrapper or dispatcher to compute or retrieve APK content digests by invoking a more detailed overload of itself with an additional SDK version parameter.",
+    "behaviors": [
+      {
+        "name": "Delegation",
+        "description": "Delegates the task of getting APK content digests to an overloaded method with an additional max SDK version parameter.",
+        "key_conditions": [],
+        "data_flow": "Passes all input parameters and adds mMaxSdkVersion before delegating."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 0,
+        "name": "getApkContentDigests",
+        "reason": "This callee contains the actual implementation of the APK content digest computation or retrieval logic.",
+        "priority": "high"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "534cbedd3d015b8913820fc84f4eb91ec1076e09f6801a2ca0521a463d1f1580": {
+    "function_summary": "This function extracts and processes APK content digests for specific signing schemes (v2, v3, or v3.1). It locates the appropriate signature block, parses signers, and maps content digest algorithms to their values.",
+    "behaviors": [
+      {
+        "name": "Signature Scheme Validation",
+        "description": "Validates that the provided APK signature scheme version is either 2, 3, or 31; returns early if not.",
+        "key_conditions": [
+          "apkSigSchemeVersion != 2 && apkSigSchemeVersion != 3 && apkSigSchemeVersion != 31"
+        ],
+        "data_flow": "Reads apkSigSchemeVersion; controls early return."
+      },
+      {
+        "name": "Signature Block Retrieval",
+        "description": "Finds the APK signature block corresponding to the given scheme version using a predefined ID mapping.",
+        "key_conditions": [
+          "apkSigSchemeVersion == 2, 3, or 31"
+        ],
+        "data_flow": "Uses apkSigSchemeVersion to determine sigSchemeBlockId; calls ApkSigningBlockUtils.findSignature()."
+      },
+      {
+        "name": "Signer Parsing",
+        "description": "Parses signers from the retrieved signature block using version-specific verifiers (V2 or V3).",
+        "key_conditions": [
+          "apkSigSchemeVersion == 2 triggers V2SchemeVerifier, else V3SchemeVerifier"
+        ],
+        "data_flow": "Feeds signatureInfo.signatureBlock into parseSigners(); updates result and foundApkSigSchemeIds."
+      },
+      {
+        "name": "Content Digest Extraction",
+        "description": "Extracts content digests from signer info and maps them by algorithm.",
+        "key_conditions": [],
+        "data_flow": "Iterates over result.signers \u2192 signerInfo.contentDigests; uses SignatureAlgorithm lookups to populate apkContentDigests."
+      },
+      {
+        "name": "State Update",
+        "description": "Updates external collections with discovered scheme IDs and computed digests.",
+        "key_conditions": [],
+        "data_flow": "Writes to foundApkSigSchemeIds and sigSchemeApkContentDigests."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 1,
+        "name": "findSignature",
+        "reason": "Core logic for locating and reading the APK's signature block based on scheme ID.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 6,
+        "name": "parseSigners",
+        "reason": "Implements critical parsing of V2 scheme signer structures and affects verification outcome.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 5,
+        "name": "parseSigners",
+        "reason": "Handles V3 scheme signer parsing which may differ significantly in structure and validation.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 0,
+        "name": "findById",
+        "reason": "Maps numeric IDs to signature algorithms, influencing how content digests are interpreted.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 2,
+        "name": "getContentDigestAlgorithm",
+        "reason": "Used to associate signature algorithms with digest algorithms during mapping.",
+        "priority": "medium"
+      }
+    ],
+    "is_router": true,
+    "router_modes": [
+      {
+        "name": "V2 Signature Handling",
+        "trigger_condition": "apkSigSchemeVersion == 2",
+        "description": "Processes APK signed with v2 scheme using V2SchemeVerifier.parseSigners.",
+        "callee_indices": [
+          1,
+          6
+        ]
+      },
+      {
+        "name": "V3/V3.1 Signature Handling",
+        "trigger_condition": "apkSigSchemeVersion == 3 || apkSigSchemeVersion == 31",
+        "description": "Processes APK signed with v3 or v3.1 scheme using V3SchemeVerifier.parseSigners.",
+        "callee_indices": [
+          1,
+          5
+        ]
+      }
+    ]
+  },
+  "7eb758b5f4583cb6c573620cc3389c3fd4526bfb1cf2ce4ff1bd59a9f3b3367b": {
+    "function_summary": "This function handles the generation and emission of JAR signature entries for an APK, particularly for v1 (JAR) signing. It checks prerequisites, computes necessary digests, and prepares signature files.",
+    "behaviors": [
+      {
+        "name": "State validation",
+        "description": "Ensures the signer is not closed and that prerequisite data requests (e.g., manifest and entry digests) are completed.",
+        "key_conditions": [
+          "this.mV1SignaturePending is true",
+          "All data requests (manifest, entry digests, signature entries) are done"
+        ],
+        "data_flow": "Reads internal flags and request states; throws exceptions if checks fail."
+      },
+      {
+        "name": "Digest aggregation",
+        "description": "Collects and stores digests of output JAR entries and, if eligible, generates and adds a source stamp digest.",
+        "key_conditions": [
+          "isEligibleForSourceStamp() returns true"
+        ],
+        "data_flow": "Reads mOutputJarEntryDigestRequests and writes to mOutputJarEntryDigests; may update with stamp digest."
+      },
+      {
+        "name": "Signature generation",
+        "description": "Generates v1 signature entries either by signing a new manifest or reusing existing entries if unchanged.",
+        "key_conditions": [
+          "mAddV1SignatureRequest is done",
+          "Manifest content comparison result"
+        ],
+        "data_flow": "Reads manifest data, signer configs, and digests; writes signature entries to signatureZipEntries."
+      },
+      {
+        "name": "Signature emission",
+        "description": "Packages generated signature entries into an output request for further processing or writing.",
+        "key_conditions": [
+          "signatureZipEntries is not empty"
+        ],
+        "data_flow": "Converts signature entries into JarEntry objects and stores them in mEmittedSignatureJarEntryData and mAddV1SignatureRequest."
+      }
+    ],
+    "next_functions": [],
+    "is_router": false,
+    "router_modes": []
+  },
+  "d566dd8e59ad855012dfbcc2e38c6dbc7954316d5517f66b52428c8e6fa2bc23": {
+    "function_summary": "This function serves as a wrapper that invokes the internal method `outputZipSectionsInternal` with a fixed boolean flag set to `true`. It appears to coordinate the processing of ZIP file sections using three data sources: entries, central directory, and end-of-central-directory.",
+    "behaviors": [
+      {
+        "name": "Delegation",
+        "description": "Delegates execution to `outputZipSectionsInternal` with specific arguments and a hardcoded boolean parameter.",
+        "key_conditions": [
+          "Always passes `true` as the fourth argument to the internal method."
+        ],
+        "data_flow": "Passes through the three DataSource parameters (`var1`, `var2`, `var3`) directly to the internal callee."
+      }
+    ],
+    "next_functions": [],
+    "is_router": false,
+    "router_modes": []
+  },
+  "e9d0d21ef636e425e19c5750f50509da2acada04071a27b43235c3dd2dc33c14": {
+    "function_summary": "This function orchestrates the generation and emission of JAR signature entries for an APK, handling both standard signing and source stamp signing scenarios. It collects digest information from various requests, generates or regenerates manifest files, and produces signature-related ZIP entries.",
+    "behaviors": [
+      {
+        "name": "State Validation",
+        "description": "Ensures the engine is not closed and handles pending signature states.",
+        "key_conditions": [
+          "this.mV1SignaturePending is true",
+          "All data requests (manifest, entry digests, signature data) are done"
+        ],
+        "data_flow": "Reads internal state flags and request completion statuses."
+      },
+      {
+        "name": "Digest Collection",
+        "description": "Collects and stores digest values for output JAR entries.",
+        "key_conditions": [
+          "Each GetJarEntryDataDigestRequest is marked done"
+        ],
+        "data_flow": "Reads digest requests and writes results to mOutputJarEntryDigests map."
+      },
+      {
+        "name": "Source Stamp Handling",
+        "description": "Generates and includes a source stamp certificate digest if eligible.",
+        "key_conditions": [
+          "isEligibleForSourceStamp() returns true"
+        ],
+        "data_flow": "Uses MessageDigest to compute 'stamp-cert-sha256' and adds it to digests map."
+      },
+      {
+        "name": "Manifest Generation",
+        "description": "Regenerates or retrieves the JAR manifest based on signing eligibility and existing data.",
+        "key_conditions": [
+          "isEligibleForSourceStamp() is true",
+          "mInputJarManifestEntryDataRequest may be null"
+        ],
+        "data_flow": "Consumes digests and input manifest to produce a new manifest file."
+      },
+      {
+        "name": "Signature Entry Production",
+        "description": "Either signs a new manifest or reuses existing signature entries depending on prior state.",
+        "key_conditions": [
+          "mAddV1SignatureRequest.isDone() determines path",
+          "Emitted vs actual signature data comparison"
+        ],
+        "data_flow": "Produces signed ZIP entries and updates mEmittedSignatureJarEntryData."
+      },
+      {
+        "name": "Signature Request Finalization",
+        "description": "Wraps generated signature entries into an output request object.",
+        "key_conditions": [
+          "Generated signature entries are non-empty"
+        ],
+        "data_flow": "Constructs OutputJarSignatureRequestImpl with final entries and assigns to mAddV1SignatureRequest."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 10,
+        "name": "sign",
+        "reason": "Implements core cryptographic signing logic for V1 scheme, critical for understanding how signatures are created.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 11,
+        "name": "signManifest",
+        "reason": "Handles signing of a pre-generated manifest, representing a key step in APK signature creation.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 2,
+        "name": "generateManifestFile",
+        "reason": "Responsible for constructing the signed manifest file content, essential for signature integrity.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 3,
+        "name": "generateSourceStampCertificateDigest",
+        "reason": "Computes a specific digest used in source stamping, relevant for advanced signing features.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 1,
+        "name": "checkOutputApkNotDebuggableIfDebuggableMustBeRejected",
+        "reason": "Enforces security policy regarding debuggable APKs, important for understanding signing constraints.",
+        "priority": "medium"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "6f81f8f7b4d7bc6f02baeb2b8e783723116c386538ee207b43213863a2b968c2": {
+    "function_summary": "This function orchestrates the signing of an APK using APK Signature Scheme v1. It first validates the number of signer configurations, then generates a manifest file based on digest information, and finally signs the manifest using the provided signers.",
+    "behaviors": [
+      {
+        "name": "Input Validation",
+        "description": "Validates that at least one and no more than ten signer configurations are provided.",
+        "key_conditions": [
+          "signerConfigs.isEmpty()",
+          "signerConfigs.size() > 10"
+        ],
+        "data_flow": "Reads signerConfigs; throws IllegalArgumentException on invalid input."
+      },
+      {
+        "name": "Manifest Generation",
+        "description": "Generates a manifest file using digest algorithm, entry digests, and source manifest bytes.",
+        "key_conditions": [],
+        "data_flow": "Reads jarEntryDigestAlgorithm, jarEntryDigests, sourceManifestBytes; writes OutputManifestFile."
+      },
+      {
+        "name": "Manifest Signing",
+        "description": "Delegates to signManifest to perform the actual signing of the generated manifest with provided signer configs and metadata.",
+        "key_conditions": [],
+        "data_flow": "Passes signerConfigs, jarEntryDigestAlgorithm, apkSigningSchemeIds, createdBy, and manifest to signManifest."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 1,
+        "name": "signManifest",
+        "reason": "Implements the core logic of signing the APK manifest, likely involving cryptographic operations and signature generation.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 0,
+        "name": "generateManifestFile",
+        "reason": "Responsible for constructing the manifest file content, which is critical to the integrity of the signed APK.",
+        "priority": "medium"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "426d80f8c5c88f4dc4f70421958b08b3e5f6e188113ec2ef6ef9645127fc00d7": {
+    "function_summary": "The function signs an APK manifest using provided signer configurations and generates signature-related JAR entries. It orchestrates the creation of signature files and blocks for each signer and packages them with the manifest.",
+    "behaviors": [
+      {
+        "name": "Input Validation",
+        "description": "Checks that at least one signer configuration is provided.",
+        "key_conditions": [
+          "signerConfigs is empty"
+        ],
+        "data_flow": "Reads signerConfigs; throws IllegalArgumentException if empty."
+      },
+      {
+        "name": "Signature File Generation",
+        "description": "Generates a signature file (.SF) using APK signing parameters and manifest data.",
+        "key_conditions": [],
+        "data_flow": "Reads apkSigningSchemeIds, digestAlgorithm, createdBy, manifest; writes sfBytes."
+      },
+      {
+        "name": "Signature Block Creation",
+        "description": "Creates a signature block for each signer using their configuration and the generated signature file.",
+        "key_conditions": [],
+        "data_flow": "Reads signerConfig, sfBytes; writes signatureBlock; throws exceptions on failure."
+      },
+      {
+        "name": "JAR Entry Assembly",
+        "description": "Assembles JAR entries for the signature file, signature block, and manifest.",
+        "key_conditions": [],
+        "data_flow": "Reads signerName, signatureBlock, manifest.contents; writes signatureJarEntries."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 0,
+        "name": "generateSignatureBlock",
+        "reason": "Implements cryptographic signing logic, which is security-critical and complex.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 1,
+        "name": "generateSignatureFile",
+        "reason": "Generates the core signature file content, involving digest and manifest processing.",
+        "priority": "high"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "1a1abd3f5a6c796f2384d0bad0d8be5d9215324eca84efa9955fb740201b53e8": {
+    "function_summary": "This function serves as a simple wrapper that invokes the internal method outputZipSectionsInternal with a fixed boolean flag set to true. It appears to be part of a ZIP/APK signing or packaging process, delegating the actual work to the internal implementation.",
+    "behaviors": [
+      {
+        "name": "Delegation",
+        "description": "Delegates execution to outputZipSectionsInternal with the same parameters and an additional boolean argument set to true.",
+        "key_conditions": [],
+        "data_flow": "Passes through zipEntries, zipCentralDirectory, and zipEocd data sources unchanged, while appending a constant true value."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 0,
+        "name": "outputZipSectionsInternal",
+        "reason": "This is the sole callee where all logic resides; understanding it is essential to know what the function actually does.",
+        "priority": "high"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "c15c46f6241ac7e79222cd8c66145c28701df8920a061276855a8e18f261728b": {
+    "function_summary": "This function orchestrates the generation of APK signing blocks for V2, V3, and source stamp signing schemes, and constructs the final APK signing block to be added to the APK. It handles conditional logic for different signing schemes and ensures proper padding and digest handling.",
+    "behaviors": [
+      {
+        "name": "Signing Scheme Orchestration",
+        "description": "Generates signing blocks for V2, V3, and source stamp signing schemes based on enabled flags.",
+        "key_conditions": [
+          "mV2SigningEnabled",
+          "mV3SigningEnabled",
+          "isEligibleForSourceStamp()"
+        ],
+        "data_flow": "Reads signing configurations and data sources; writes generated signing blocks and digest info."
+      },
+      {
+        "name": "APK Signing Block Generation",
+        "description": "Constructs the final APK signing block from individual scheme blocks and prepares it for output.",
+        "key_conditions": [
+          "Signing blocks collected from V2, V3, and source stamp"
+        ],
+        "data_flow": "Aggregates signing blocks into a single APK signing block and creates an output request."
+      },
+      {
+        "name": "Padding and Offset Adjustment",
+        "description": "Generates padding for the APK signing block and adjusts the EOCD offset accordingly.",
+        "key_conditions": [
+          "apkSigningBlockPaddingSupported"
+        ],
+        "data_flow": "Modifies data source offsets and calculates padding size."
+      },
+      {
+        "name": "Digest Computation for Source Stamp",
+        "description": "Computes SHA-256 digests of signing scheme data for inclusion in the source stamp.",
+        "key_conditions": [
+          "isEligibleForSourceStamp()",
+          "mV1SigningEnabled, mV2SigningEnabled, mV3SigningEnabled"
+        ],
+        "data_flow": "Reads manifest and signing data; computes and stores digests."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 9,
+        "name": "generateApkSignatureSchemeV2Block",
+        "reason": "Implements core V2 signing logic including cryptographic operations and block generation.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 10,
+        "name": "generateApkSignatureSchemeV3BlockAndDigests",
+        "reason": "Implements core V3 signing logic including cryptographic operations and block generation.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 14,
+        "name": "generateSourceStampBlock",
+        "reason": "Generates the source stamp block which involves cryptographic signing and digest handling.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 11,
+        "name": "generateApkSigningBlock",
+        "reason": "Aggregates all signing blocks into the final APK signing block; critical for output structure.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 13,
+        "name": "generateManifestFile",
+        "reason": "Generates the manifest file required for V1 signing and source stamp digest computation.",
+        "priority": "medium"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "03e32c679fd28c9237afd5aab6f86c8fe79c515fda0c6dd6484c56df2930579c": {
+    "function_summary": "This function generates an APK Signature Scheme V2 block by computing content digests and then constructing the signing block using those digests. It coordinates the generation process while preserving existing V2 signer blocks if needed.",
+    "behaviors": [
+      {
+        "name": "Compute Content Digests",
+        "description": "Computes content digests for the APK sections using the provided signer configurations.",
+        "key_conditions": [],
+        "data_flow": "Reads APK sections (beforeCentralDir, centralDir, eocd) and signerConfigs; outputs a pair of signer configs and digest map."
+      },
+      {
+        "name": "Generate V2 Signing Block",
+        "description": "Constructs the APK Signature Scheme V2 block using computed digests and optionally preserves existing V2 signer blocks.",
+        "key_conditions": [
+          "v3SigningEnabled flag influences block generation"
+        ],
+        "data_flow": "Uses digest map and signer configs to produce a signing scheme block and digest map."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 1,
+        "name": "generateApkSignatureSchemeV2Block",
+        "reason": "Implements the core logic for generating the APK Signature Scheme V2 block, including cryptographic signing.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 0,
+        "name": "computeContentDigests",
+        "reason": "Responsible for computing cryptographic digests of APK contents, which is essential for signing.",
+        "priority": "high"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "88ceb233166ee6446a675fbb0785b7960fe177aa353bb4af027e2478cf5bbef2": {
+    "function_summary": "This function generates the APK Signature Scheme v3 block and associated digests for an APK. It computes content digests using provided configurations and then constructs the v3 signature block based on these digests.",
+    "behaviors": [
+      {
+        "name": "Digest Computation",
+        "description": "Computes content digests for the APK sections using signing configurations.",
+        "key_conditions": [],
+        "data_flow": "Reads APK sections (before central directory, central directory, EOCD) and signer configs; outputs a map of digest algorithms to their computed byte arrays."
+      },
+      {
+        "name": "Signature Block Generation",
+        "description": "Generates the APK Signature Scheme v3 block using the computed digests.",
+        "key_conditions": [],
+        "data_flow": "Takes the map of computed digests as input and returns a structured signing block."
+      },
+      {
+        "name": "Result Packaging",
+        "description": "Packages the generated signature block and digests into a single result object.",
+        "key_conditions": [],
+        "data_flow": "Combines the generated block and digest map into a SigningSchemeBlockAndDigests object."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 0,
+        "name": "computeContentDigests",
+        "reason": "This function performs the core cryptographic digest computation across APK sections, which is critical to the signing process.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 1,
+        "name": "generateApkSignatureSchemeV3Block",
+        "reason": "This function generates the actual v3 signature block, likely involving cryptographic signing and structured data formatting.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 2,
+        "name": "getSecond",
+        "reason": "Simple accessor used to extract the digest map from a pair; low behavioral impact.",
+        "priority": "low"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "298f2e9ee1dc9cab8fc5be073f299ab0bba6343b77b51c462feb5b279a61eace": {
+    "function_summary": "This function generates a source stamp block for APK signing, which includes certificate data, signed digests, and stamp attributes. It orchestrates the collection and encoding of these elements into a structured format.",
+    "behaviors": [
+      {
+        "name": "Certificate Validation",
+        "description": "Checks that at least one certificate is configured for the source stamp signer.",
+        "key_conditions": [
+          "mSourceStampSignerConfig.certificates is empty"
+        ],
+        "data_flow": "Reads from mSourceStampSignerConfig.certificates; throws SignatureException if empty."
+      },
+      {
+        "name": "Digest Collection",
+        "description": "Collects signed digests for multiple signature schemes (V1, V2, V3).",
+        "key_conditions": [],
+        "data_flow": "Reads mSignatureSchemeDigestInfos and mSourceStampSignerConfig; writes to signatureSchemeDigests list."
+      },
+      {
+        "name": "Stamp Certificate Encoding",
+        "description": "Encodes the first certificate from the signer config into the source stamp block.",
+        "key_conditions": [
+          "Certificate encoding fails"
+        ],
+        "data_flow": "Reads mSourceStampSignerConfig.certificates; writes encoded certificate to sourceStampBlock.stampCertificate."
+      },
+      {
+        "name": "Stamp Attributes Generation",
+        "description": "Generates and encodes stamp attributes, including signing lineage.",
+        "key_conditions": [],
+        "data_flow": "Reads mSourceStampSignerConfig.signingCertificateLineage; writes to sourceStampBlock.stampAttributes and sourceStampBlock.signedStampAttributes."
+      },
+      {
+        "name": "Block Serialization",
+        "description": "Encodes all source stamp components into a length-prefixed byte sequence.",
+        "key_conditions": [],
+        "data_flow": "Reads fields from sourceStampBlock; produces final serialized block and returns as Pair."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 6,
+        "name": "getSignedDigestsFor",
+        "reason": "Core logic for computing signed digests across signature schemes; likely involves cryptographic operations.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 4,
+        "name": "generateSignaturesOverData",
+        "reason": "Responsible for generating cryptographic signatures over stamp attributes; security-critical.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 5,
+        "name": "generateStampAttributes",
+        "reason": "Generates structured stamp attributes including lineage; affects integrity of source stamp.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 3,
+        "name": "encodeStampAttributes",
+        "reason": "Encodes generated attributes into byte format; important for data structure correctness.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 2,
+        "name": "encodeAsSequenceOfLengthPrefixedPairsOfIntAndLengthPrefixedBytes",
+        "reason": "Utility for encoding structured data; used in final block serialization.",
+        "priority": "low"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "e04447102392cfcd0be73d3bbd5a6397541ea31304792f464ba75e9c322c9a67": {
+    "function_summary": "This function parses the signers from an APK Signature Scheme v2 block, validates their structure, and delegates detailed parsing and verification to helper functions. It ensures the number of signers is within an acceptable range and collects errors in a result object.",
+    "behaviors": [
+      {
+        "name": "Parse signers from block",
+        "description": "Extracts a length-prefixed slice representing the signers from the APK Signature Scheme v2 block.",
+        "key_conditions": [
+          "If the slice is malformed, an error is added to the result and the function returns early.",
+          "If no signers are present, an error is added to the result."
+        ],
+        "data_flow": "Reads from apkSignatureSchemeV2Block; writes errors to result on failure."
+      },
+      {
+        "name": "Iterate and parse each signer",
+        "description": "Loops through each signer, initializing signer info and calling parseSigner for detailed processing.",
+        "key_conditions": [
+          "If a signer is malformed, an error is added to the signer's info and the function returns early.",
+          "Stops processing if more than 10 signers are found."
+        ],
+        "data_flow": "Reads from the signers slice; writes to result.signers and signerInfo."
+      },
+      {
+        "name": "Certificate factory initialization",
+        "description": "Obtains an X.509 CertificateFactory instance for use in signer parsing.",
+        "key_conditions": [
+          "If initialization fails, a runtime exception is thrown."
+        ],
+        "data_flow": "None (no data read or written, but prepares certFactory for callees)."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 1,
+        "name": "parseSigner",
+        "reason": "Implements the core logic for parsing and verifying individual signers, including cryptographic checks and certificate validation.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 0,
+        "name": "getLengthPrefixedSlice",
+        "reason": "Handles low-level parsing of length-prefixed data structures, critical for correct interpretation of the APK signature block.",
+        "priority": "medium"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "fa6338635a95f9a8b7022a8a03e55072b0db20012a03a35926fd88f37b4527da": {
+    "function_summary": "This function retrieves and processes the APK signing block from an APK file to extract a specific signature scheme block. It handles parsing of the APK's signing structure and prepares relevant metadata for signature verification.",
+    "behaviors": [
+      {
+        "name": "APK Signing Block Retrieval",
+        "description": "Locates and extracts the APK signing block using ApkUtilsLite.",
+        "key_conditions": [
+          "If ApkSigningBlockNotFoundException is thrown, it is re-thrown as SignatureNotFoundException."
+        ],
+        "data_flow": "Reads APK data and zip section info; outputs signing block data source and its file offset."
+      },
+      {
+        "name": "ByteBuffer Preparation",
+        "description": "Prepares a little-endian ordered ByteBuffer from the signing block data.",
+        "key_conditions": [],
+        "data_flow": "Consumes the signing block DataSource; produces a ByteBuffer view of the same data."
+      },
+      {
+        "name": "Signature Scheme Block Extraction",
+        "description": "Finds a specific signature scheme block within the APK signing block based on blockId.",
+        "key_conditions": [],
+        "data_flow": "Takes the signing block ByteBuffer and blockId; outputs the requested signature scheme block."
+      },
+      {
+        "name": "Signature Metadata Packaging",
+        "description": "Packages relevant offsets and signature data into a SignatureInfo object.",
+        "key_conditions": [],
+        "data_flow": "Collects offsets from zip sections and the signature block; constructs and returns a SignatureInfo."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 0,
+        "name": "findApkSignatureSchemeBlock",
+        "reason": "This function performs the core logic of locating the requested signature block within the APK signing block, which is critical for understanding how signatures are parsed.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 1,
+        "name": "findApkSigningBlock",
+        "reason": "This function handles the low-level parsing of the APK to locate the signing block, which is foundational to the entire signature verification process.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 6,
+        "name": "getZipCentralDirectoryOffset",
+        "reason": "Provides critical structural information about the APK used in signature verification.",
+        "priority": "low"
+      },
+      {
+        "callee_index": 7,
+        "name": "getZipEndOfCentralDirectory",
+        "reason": "Returns structural ZIP metadata needed to construct the final signature info object.",
+        "priority": "low"
+      },
+      {
+        "callee_index": 8,
+        "name": "getZipEndOfCentralDirectoryOffset",
+        "reason": "Supplies offset data used in constructing the signature info, relevant but not behaviorally complex.",
+        "priority": "low"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "cdc7d55f5f8c1fbeda02b278ee50c9fa5e5220118909c725fbb829cf87a40aaf": {
+    "function_summary": "This function verifies the integrity of a source stamp certificate by checking its encoding and digest against expected values. It reads the certificate from a byte buffer, decodes it using a certificate factory, and validates its SHA-256 digest.",
+    "behaviors": [
+      {
+        "name": "Certificate Parsing",
+        "description": "Reads and parses an X.509 certificate from the provided byte buffer using a CertificateFactory.",
+        "key_conditions": [
+          "If parsing fails, a warning is added to the result and the function returns null."
+        ],
+        "data_flow": "Reads sourceStampBlockData \u2192 decodes into sourceStampEncodedCertificate \u2192 generates sourceStampCertificate"
+      },
+      {
+        "name": "Certificate Digest Validation",
+        "description": "Computes the SHA-256 digest of the encoded certificate and compares it with a provided digest.",
+        "key_conditions": [
+          "If digests do not match, a warning is added to the result and the function returns null."
+        ],
+        "data_flow": "Takes sourceStampEncodedCertificate \u2192 computes SHA-256 digest \u2192 compares with sourceStampCertificateDigest"
+      },
+      {
+        "name": "Result Logging",
+        "description": "Logs warnings into the ApkSignerInfo result object in case of certificate parsing or digest mismatch errors.",
+        "key_conditions": [
+          "Triggered on CertificateException or digest mismatch."
+        ],
+        "data_flow": "Writes warnings to result.addWarning"
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 1,
+        "name": "readLengthPrefixedByteArray",
+        "reason": "Responsible for extracting the encoded certificate bytes from the input buffer, a critical step for subsequent parsing and validation.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 0,
+        "name": "addWarning",
+        "reason": "Central to error reporting; understanding its behavior helps interpret how verification failures are handled.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 2,
+        "name": "toHex",
+        "reason": "Used for formatting digest bytes in warnings; low complexity but useful for interpreting logs.",
+        "priority": "low"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "b8cc43a3d8b2302b14804d6ca49bbf68cc2061a44411ee4081a1d995d0fda9ea": {
+    "function_summary": "This function verifies the signature of a source stamp in an APK by checking it against a provided certificate and supported signature algorithms. It parses signature data, selects appropriate signatures based on SDK version constraints, and performs cryptographic verification.",
+    "behaviors": [
+      {
+        "name": "ParseSignatures",
+        "description": "Iterates through the provided signatures buffer, parsing each signature's algorithm ID and raw bytes.",
+        "key_conditions": [
+          "Signatures buffer has remaining data",
+          "Signature format is valid (no underflow or format exception)"
+        ],
+        "data_flow": "Reads from ByteBuffer 'signatures', writes parsed signatures into 'supportedSignatures' list."
+      },
+      {
+        "name": "SelectSignaturesToVerify",
+        "description": "Filters the parsed signatures to find those compatible with the given SDK version range.",
+        "key_conditions": [
+          "At least one supported signature exists",
+          "No exception during signature selection"
+        ],
+        "data_flow": "Reads 'supportedSignatures', writes to 'signaturesToVerify'."
+      },
+      {
+        "name": "VerifySignature",
+        "description": "Cryptographically verifies each selected signature using the public key from the provided certificate.",
+        "key_conditions": [
+          "Signature algorithm is supported",
+          "Signature verification does not fail"
+        ],
+        "data_flow": "Reads 'data', 'sourceStampCertificate', and 'signature.signature'; uses JCA Signature API for verification."
+      },
+      {
+        "name": "ReportResult",
+        "description": "Records warnings or info messages into the ApkSignerInfo result object based on verification outcomes or errors.",
+        "key_conditions": [
+          "Signature algorithm not found",
+          "Signature verification fails",
+          "Exception during processing"
+        ],
+        "data_flow": "Writes messages to 'result'."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 7,
+        "name": "getSignaturesToVerify",
+        "reason": "Determines which signatures are relevant based on SDK versions, a key filtering step before actual verification.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 2,
+        "name": "findById",
+        "reason": "Maps numeric algorithm IDs to SignatureAlgorithm objects, critical for understanding supported algorithms.",
+        "priority": "medium"
+      },
+      {
+        "callee_index": 4,
+        "name": "getJcaSignatureAlgorithmAndParams",
+        "reason": "Provides the cryptographic algorithm details needed for signature verification.",
+        "priority": "medium"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  },
+  "5ddaa653ac60ea0482df1c9d55574c8dcd9be954161a8d94e537d5945fb9d202": {
+    "function_summary": "This function orchestrates the parsing of signers from an APK Signature Scheme v3 block by configuring and invoking a verifier builder. It acts as a high-level coordinator that sets up verification parameters and triggers the actual parsing logic.",
+    "behaviors": [
+      {
+        "name": "Verifier Configuration",
+        "description": "Configures a V3 scheme verifier with provided signature block, result object, and content digests to verify.",
+        "key_conditions": [
+          "The apkSignatureSchemeV3Block must be valid.",
+          "contentDigestsToVerify and result are non-null."
+        ],
+        "data_flow": "Reads APK signature block and verification settings; writes configuration into the verifier builder."
+      },
+      {
+        "name": "Signer Parsing",
+        "description": "Triggers the parsing of signers using the configured verifier.",
+        "key_conditions": [
+          "Builder is successfully constructed and configured.",
+          "No exceptions occur during parsing."
+        ],
+        "data_flow": "Processes the APK signature block to extract signer information and updates the result object."
+      },
+      {
+        "name": "Exception Handling",
+        "description": "Catches and re-throws exceptions encountered during signer parsing as IllegalStateException.",
+        "key_conditions": [
+          "An ApkSigningBlockUtils.SignatureNotFoundException or IOException is thrown."
+        ],
+        "data_flow": "Wraps low-level exceptions into a higher-level IllegalStateException for propagation."
+      }
+    ],
+    "next_functions": [
+      {
+        "callee_index": 1,
+        "name": "parseSigners",
+        "reason": "This method contains the core logic for extracting and validating signer information from the APK signature block.",
+        "priority": "high"
+      },
+      {
+        "callee_index": 0,
+        "name": "build",
+        "reason": "Constructs the verifier instance with all specified configurations, which may involve non-trivial setup or validation.",
+        "priority": "medium"
+      }
+    ],
+    "is_router": false,
+    "router_modes": []
+  }
+}
